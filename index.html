@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Список груза</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--red:#d3112f;--dark:#9e0b22;--ink:#1d2127;--grey:#6b727c;--line:#e3e5e9;--bg:#f5f6f8}
+*{box-sizing:border-box;margin:0;font-family:"Segoe UI",Roboto,-apple-system,Arial,sans-serif}
+body{background:var(--bg);color:var(--ink);padding-bottom:140px}
+header{background:linear-gradient(120deg,var(--red),var(--dark));color:#fff;padding:22px 18px 40px;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),0 100%)}
+h1{font-size:24px}header p{margin-top:4px;opacity:.9;font-size:14px}
+main{max-width:560px;margin:-8px auto 0;padding:0 12px}
+.row{background:#fff;border:1px solid var(--line);border-left:5px solid var(--red);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 3px 10px #1d212712}
+.row.bad{border-color:var(--red);background:#fff1f3}
+.top{display:flex;gap:8px;align-items:flex-start}
+.n{color:var(--red);font-weight:800;min-width:22px;padding-top:10px}
+textarea{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;resize:none;min-height:44px;background:#fff;color:var(--ink)}
+input{width:72px;height:44px;text-align:center;font-size:20px;font-weight:800;border:0;border-block:1px solid var(--line);color:var(--ink);background:#fff}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--red)}
+.bottom{display:flex;justify-content:space-between;align-items:center;margin:10px 0 0 30px}
+.qty{display:flex;align-items:center}
+button{cursor:pointer;font-weight:700;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-size:16px}
+.qty button{width:48px;height:44px;font-size:24px}
+.qty button:first-child{border-radius:12px 0 0 12px}.qty button:nth-of-type(2){border-radius:0 12px 12px 0}
+.unit{margin-left:8px;color:var(--grey)}
+.del{border:0;color:var(--grey);padding:10px;background:none;font-size:14px}
+#add{width:100%;padding:14px;border-style:dashed}
+footer{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#sum{text-align:center;font-size:13px;color:var(--grey);margin-bottom:6px;min-height:18px}
+#ok{display:block;width:100%;max-width:536px;margin:auto;padding:15px;border:0;color:#fff;background:linear-gradient(135deg,var(--red),var(--dark))}
+button:active{transform:scale(.97)}
+</style></head><body>
+<header><h1>Список груза</h1><p>Одна карточка на один вид груза</p></header>
+<main><div id="list"></div><button id="add">+ Добавить позицию</button></main>
+<footer><div id="sum" role="status"></div><button id="ok">Готово, отправить</button></footer>
+<script>
+const tg=window.Telegram&&Telegram.WebApp, $=s=>document.querySelector(s);
+let items=[["",1]];
+try{const d=new URLSearchParams(location.hash.slice(1)).get("d");
+ if(d){const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+ if(a.length)items=a.map(x=>[String(x[0]),x[1]]);}}catch(e){}
+const num=v=>Number(String(v).replace(",","."));
+function total(){const f=items.filter(i=>i[0].trim());
+ $("#sum").textContent=f.length?`Позиций: ${f.length}, всего штук: ${+f.reduce((s,i)=>s+(num(i[1])||0),0).toFixed(2)}`:"Впишите название груза";}
+function grow(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
+function draw(){const L=$("#list");L.textContent="";
+ items.forEach((it,i)=>{const r=document.createElement("div");r.className="row";
+  r.innerHTML=`<div class="top"><span class="n">${i+1}</span><textarea rows="1" maxlength="300" placeholder="Название груза" aria-label="Название груза"></textarea></div>
+  <div class="bottom"><div class="qty"><button aria-label="Меньше">−</button><input inputmode="decimal" aria-label="Количество"><button aria-label="Больше">+</button><span class="unit">шт.</span></div><button class="del">Удалить</button></div>`;
+  const t=r.querySelector("textarea"),q=r.querySelector("input"),[m,p,del]=r.querySelectorAll("button");
+  t.value=it[0];q.value=it[1];
+  t.oninput=()=>{it[0]=t.value;r.classList.remove("bad");grow(t);total()};
+  q.oninput=()=>{it[1]=q.value;r.classList.remove("bad");total()};
+  q.onfocus=()=>q.select();
+  const step=s=>{it[1]=q.value=Math.max(1,(num(q.value)||0)+s);total();tg&&tg.HapticFeedback&&tg.HapticFeedback.selectionChanged()};
+  m.onclick=()=>step(-1);p.onclick=()=>step(1);
+  del.onclick=()=>{const go=y=>{if(!y)return;items.splice(i,1);if(!items.length)items=[["",1]];draw()};
+   if(!it[0].trim())go(true);else if(tg&&tg.initData)tg.showConfirm(`Удалить «${it[0]}»?`,go);else go(confirm(`Удалить «${it[0]}»?`))};
+  L.append(r);grow(t)});
+ total()}
+const say=m=>{$("#sum").textContent=m};
+$("#add").onclick=()=>{items.push(["",1]);draw();const t=$("#list").lastChild.querySelector("textarea");t.focus();t.scrollIntoView({block:"center"})};
+$("#ok").onclick=()=>{
+ const rows=[...document.querySelectorAll(".row")];let bad=null;const out=[];
+ items.forEach((it,i)=>{const n=it[0].replace(/\s+/g," ").trim(),q=num(it[1]);
+  if(!n&&items.length>1&&q===1)return;
+  if(!n||!(q>0)){rows[i].classList.add("bad");bad=bad||rows[i]}else out.push([n,q])});
+ if(bad){bad.scrollIntoView({block:"center"});return say("Заполните название и количество в отмеченной карточке")}
+ const data=JSON.stringify({items:out});
+ if(new TextEncoder().encode(data).length>4096)return say("Список слишком длинный: разделите на две накладные");
+ if(!tg||!tg.initData&&!tg.platform||tg.platform==="unknown")return say("Откройте форму кнопкой в боте");
+ tg.sendData(data)};
+if(tg){tg.ready();tg.expand();tg.enableClosingConfirmation()}
+draw();
+</script></body></html>
